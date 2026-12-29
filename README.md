@@ -20,6 +20,6 @@ npm run build
 npm test
 ```
 
-The site is one file, `docs/index.html`, built from `src/`. Scores and streaks stay in your browser. When a database is set in `site.config.json`, a finished daily score is also added to that day's average: the game, the day and the number, with no name or id. The database setup is in `supabase/scores.sql`.
+The site is one file, `docs/index.html`, built from `src/`. Scores and streaks stay in your browser. When a database is set in `site.config.json`, a finished daily score is also added to that day's average: the game, the day and the number, with no name or id. The site also adds to daily totals: visits (and whether they came from TikTok, Instagram, a friend's link, a search or somewhere else), players and games started, again with no name or id. The database setup is in `supabase/scores.sql` and `supabase/visits.sql`.
 
 Uses the [Inter Tight](https://github.com/googlefonts/inter-gf-tight) font (OFL) and the word list from [an-array-of-english-words](https://www.npmjs.com/package/an-array-of-english-words) (MIT). Licenses are in `licenses/`. Car and brand names belong to their owners, and this project is not connected to them.

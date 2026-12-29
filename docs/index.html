@@ -906,8 +906,27 @@ function dynoEnd(c, s) {
     swatches: s.rows.map((r, i) => { const a = Games.best(ps[i]); return { bg: r.ok ? '#2FCB78' : '#FF4B50', ink: '#000', top: num(a.hp), name: a.name.slice(5) }; }), rounds: s.rows.map(r => r.ok ? 1 : 0).join(''), them: p => p ? 'they got it' : 'they missed', emoji: s.rows.map(r => r.ok ? '🟩' : '🟥').join('') });
 }
 
+/* ---------- visitor totals ---------- */
+/* Adds one to a daily total: a visit (and which site it came from), a player, a game started. Nothing about the person.
+   Counted once per browser per day. Open the site with ?me to leave your own browser out. */
+const from = (() => {
+  if (C.mode || params.has('g')) return 'friend'; const u = navigator.userAgent, r = (params.get('utm_source') || document.referrer).toLowerCase();
+  if (/tiktok/.test(r) || /tiktok|musical_ly|bytedance/i.test(u)) return 'tiktok'; if (/instagram/.test(r) || /instagram/i.test(u)) return 'instagram';
+  return /\/\/([a-z-]+\.)*(google|bing|duckduckgo|yahoo|ecosia)\./.test(r) ? 'search' : r && !r.startsWith(location.origin) ? 'other' : 'direct';
+})();
+if (params.has('me')) { store.set('me', 1); setTimeout(() => toast('Your visits are not counted here'), 300); }
+function tally(kind, detail) {
+  const db = window.FO_DB; if (!db || navigator.webdriver || store.get('me', 0)) return;
+  const t = store.get('tally', {}), d = t.day === today ? t : { day: today, did: [] }, k = kind === 'play' ? detail : kind === 'player' ? kind : 'visit';
+  if (d.did.includes(k)) return; d.did.push(k); store.set('tally', d);
+  try { if (localStorage.getItem('fo.tally') == null) return; } catch { return; } // nothing can be saved, so every load would look like a new person
+  fetch(db.url + '/rest/v1/rpc/count_visit', { method: 'POST', keepalive: true, headers: { apikey: db.key, 'content-type': 'application/json' }, body: JSON.stringify({ p_kind: kind, p_detail: detail }) }).catch(() => { });
+}
+tally(store.get('tally', null) || store.get('streak', null) ? 'back' : 'new', from);
+
 /* ---------- routing ---------- */
 const GAMES = { haul: { play: haul, end: haulEnd }, shift: { play: shift, end: shiftEnd }, plate: { play: plate, end: plateEnd }, dyno: { play: dyno, end: dynoEnd }, listen: { play: listen } };
+for (const m of ORDER) { const p = GAMES[m].play; GAMES[m].play = c => { tally('player', ''); tally('play', m); p(c); }; }
 function route(focus) { dropShift = null; const v = location.hash.slice(1); if (v === 'garage') engines(focus); else if (GAMES[v]) open(v); else home(focus); }
 function go(v) { if (location.hash.slice(1) === v) route(true); else location.hash = v; }
 addEventListener('hashchange', () => route(true)); addEventListener('keydown', e => { if (keyHandler) keyHandler(e); });
