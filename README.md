@@ -2,7 +2,7 @@
 
 Five small car games, new every day. Free, in the browser, nothing to install. Four need no sound.
 
-**Play:** https://aidinyaseri.github.io/firing-order/
+**Play:** https://firingorder.cc
 
 - **Haul:** name something with wheels. The rarer your answer, the further you drive.
 - **Shift:** hold to rev, let go at the mark. The needle disappears on the way.
@@ -20,6 +20,6 @@ npm run build
 npm test
 ```
 
-The site is one file, `docs/index.html`, built from `src/`. There is no server and no tracking. Scores stay in your browser.
+The site is one file, `docs/index.html`, built from `src/`. Scores and streaks stay in your browser. When a database is set in `site.config.json`, a finished daily score is also added to that day's average: the game, the day and the number, with no name or id. The database setup is in `supabase/scores.sql`.
 
 Uses the [Inter Tight](https://github.com/googlefonts/inter-gf-tight) font (OFL) and the word list from [an-array-of-english-words](https://www.npmjs.com/package/an-array-of-english-words) (MIT). Licenses are in `licenses/`. Car and brand names belong to their owners, and this project is not connected to them.

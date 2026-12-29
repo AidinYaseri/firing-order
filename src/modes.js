@@ -71,15 +71,29 @@ function finish(c, s, score) { s.done = true; s.score = score; delete s.at; save
 const leftOf = (c, i, n) => c.duel ? `match ${i + 1} / ${n}` : c.day == null ? `practice ${i + 1} / ${n}` : `${i + 1} / ${n}`;
 
 /* ---------- results ---------- */
+/* How today's score compares with everyone else's. Sends the game, day and score, nothing about the player.
+   A finished score is counted once per browser. Without a database address, or offline, none of this shows. */
+const CROWD = 20; // an average of a handful of people says nothing
+const near = { haul: a => `${Math.round(a)} miles`, shift: a => `${(a / 100).toFixed(1)}/50`, plate: a => `${a.toFixed(1)}/6`, dyno: a => `${a.toFixed(1)}/8`, listen: a => `${a.toFixed(1)}/15` };
+async function crowd(c, score) {
+  const el = $('#crowd'), db = window.FO_DB; if (!el || !db) return; const k = 'sent.' + keyFor(c.m, c.day), add = !store.get(k, 0), stop = new AbortController(), t = setTimeout(() => stop.abort(), 8000);
+  try {
+    if (add) store.set(k, 1); // marked first, so a slow answer can never count someone twice
+    const q = await fetch(db.url + '/rest/v1/rpc/daily_score', { method: 'POST', signal: stop.signal, headers: { apikey: db.key, 'content-type': 'application/json' }, body: JSON.stringify({ p_game: c.m, p_day: c.day, p_score: score, p_add: add }) });
+    if (!q.ok) throw 0; const d = await q.json(); if (!el.isConnected) return;
+    el.innerHTML = d.n >= CROWD && Number.isFinite(d.avg) && Number.isFinite(d.beat) ? `<span>${c.day === today ? 'today’s' : 'that day’s'} average <b>${near[c.m](d.avg)}</b></span><b>${d.beat ? `you beat ${Math.min(100, d.beat)}%` : 'nobody beaten yet'}</b>` : `<span>${c.day === today ? `The average shows up after ${CROWD} players` : 'Too few players that day for an average'}</span>`;
+  } catch { if (el.isConnected) el.innerHTML = '<span>No average right now</span>'; } finally { clearTimeout(t); }
+}
 function result(c, r) { // r: {score, val, show(x), small, verdict, swatches or grid, emoji}
   const o = MODES[c.m], rv = rival(c), foe = rv ? rv.foe : null, daily = c.day != null, send = daily || c.seed; view = 'result';
   const vs = foe == null ? '' : r.score === foe ? `A tie at ${o.fmt(foe)}.` : o.better(r.score, foe) ? `You beat their ${o.fmt(foe)}.` : `They still have you with ${o.fmt(foe)}.`;
   const next = ORDER.find(m => m !== c.m && scoreOf(m, today) == null), sw = r.swatches;
   stage(c.m, `${hud('')}<h1 class="score" ${r.small.length > 3 ? "data-long" : ""} aria-label="${r.show(r.val)}${r.small}"><b id="big">${r.show(r.val)}</b><span>${r.small}</span></h1><p class="verdict">${r.verdict}</p>${vs ? `<p class="vs">${vs}</p>` : ''}
-  <div class="panel"><div class="row"><b>${low(c.m)}</b><span>${daily ? dateOf(c.day) : c.duel ? 'friend match' : 'practice'}</span></div>${sw ? `<div class="sw n${sw.length}">${sw.map((x, i) => `<div style="--i:${i}"><i style="background:${x.bg};color:${x.ink}">${x.top}</i><small>${x.name}</small>${rv && rv.rounds ? `<small class="them">${r.them(rv.rounds[i])}</small>` : ''}</div>`).join('')}</div>` : r.grid}${r.extra || ''}</div>
+  <div class="panel"><div class="row"><b>${low(c.m)}</b><span>${daily ? dateOf(c.day) : c.duel ? 'friend match' : 'practice'}</span></div>${sw ? `<div class="sw n${sw.length}">${sw.map((x, i) => `<div style="--i:${i}"><i style="background:${x.bg};color:${x.ink}">${x.top}</i><small>${x.name}</small>${rv && rv.rounds ? `<small class="them">${r.them(rv.rounds[i])}</small>` : ''}</div>`).join('')}</div>` : r.grid}${r.extra || ''}${daily && window.FO_DB ? '<div class="crowd" id="crowd" aria-live="polite"><span>Checking today’s average</span></div>' : ''}</div>
   <div class="foot">${send ? `<button class="pill wide" id="share">${rv ? 'send your score back' : 'challenge a friend'}</button>` : ''}<div class="two"><button class="ghost" id="again">${c.duel ? 'new match' : daily ? 'practice' : 'again'}</button>${daily && window.FO_SITE !== '' ? `<button class="ghost" id="story">save image</button>` : ''}<button class="ghost next" id="next" style="--n:${next ? MODES[next].paint : '#fff'}">${next ? `play ${low(next)}` : 'all games'}</button></div>${daily ? `<p class="note" id="left"></p>` : ''}</div>`, { cls: 'end', focus: true });
   count($('#big'), r.val, r.show);
   if (r.bind) r.bind();
+  if (daily) crowd(c, r.score);
   if (send) {
     const url = SITE ? `${SITE}?c=${c.m}-${daily ? c.day : 'x' + c.seed.toString(36)}-${r.score}${r.rounds ? '-' + r.rounds : ''}` : '', mine = o.fmt(r.score), text = `${foe != null ? (r.score === foe ? `We tied at ${mine}.` : `I got ${mine}, you got ${o.fmt(foe)}.`) + (daily ? '' : ' Your go again?') : daily ? `Firing Order ${o.name} #${c.day}: ${mine}` : `I got ${mine} on ${o.name}. Same questions, your turn.`}\n${r.emoji}`;
     $('#share').onclick = async () => { if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share(url ? { text, url } : { text }); return; } catch (e) { if (e.name === 'AbortError') return; } } copy(text + (url ? '\n' + url : '')); };
